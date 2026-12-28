@@ -74,6 +74,11 @@ h1 {
   margin: 16px 0 22px;
 }
 
+.swap-eyes {
+  width: 100%;
+  margin: 10px 0 16px;
+}
+
 .note {
   margin: 16px 0 0;
   font-size: 0.84rem;
@@ -210,18 +215,6 @@ button:focus-visible {
   display: none !important;
 }
 
-@media (orientation: portrait) {
-  body.stereo-mode::after {
-    position: fixed;
-    z-index: 1;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 24px;
-    background: #10141edd;
-    content: "Rotate your phone to landscape for the side-by-side viewer.";
-    font-weight: 700;
-    text-align: center;
-    pointer-events: none;
-  }
+body.stereo-mode .controls {
+  display: none;
 }

@@ -17,23 +17,24 @@
           Choose a side-by-side view for your glasses, or use room-tracked AR to place
           an object and walk around it.
         </p>
+        <div id="object-picker" class="object-picker" aria-label="Choose an object">
+          <button data-object="sculpture" class="selected">Sculpture</button>
+          <button data-object="planet">Planet</button>
+          <button data-object="orbit">Orbit</button>
+        </div>
+        <button id="swap-eyes" class="secondary swap-eyes">Swap eyes</button>
         <div class="actions">
           <button id="start-stereo" class="primary">Open stereo viewer</button>
           <button id="start-ar" class="secondary">Place in my room (AR)</button>
         </div>
         <p id="support-note" class="note"></p>
+        <p class="note">In the stereo viewer, use your phone's Back button to return here and change options.</p>
       </section>
 
       <section id="controls" class="controls hidden" aria-label="Gallery controls">
         <div class="control-row">
           <button id="mode-label" class="mode-label" aria-live="polite"></button>
-          <button id="swap-eyes" class="small-button hidden">Swap eyes</button>
           <button id="exit" class="small-button">Exit</button>
-        </div>
-        <div id="object-picker" class="object-picker" aria-label="Choose an object">
-          <button data-object="sculpture" class="selected">Sculpture</button>
-          <button data-object="planet">Planet</button>
-          <button data-object="orbit">Orbit</button>
         </div>
         <p id="help" class="help" aria-live="polite"></p>
         <button id="place" class="primary place-button hidden">Place here</button>

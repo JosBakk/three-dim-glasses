@@ -22,8 +22,8 @@ Preventing the display from sleeping uses the browser's Screen Wake Lock API. It
 
 ## Using the viewer
 
-1. Rotate the phone to landscape and open **Open stereo viewer**.
-2. Insert it into the adapter and choose an object. Use **Swap eyes** if the image depth looks inverted.
+1. On the start screen, choose an object and use **Swap eyes** if the image depth looks inverted.
+2. Rotate the phone to landscape, open **Open stereo viewer**, and insert it into the adapter. The stereo view has no on-screen controls; use the phone's Back button (or Escape on a keyboard) to return to the start screen.
 3. Use **Place in my room (AR)** instead when you need the object anchored in the room and want to walk around it. Scan the floor, aim the ring, and tap **Place here**.
 
 The gallery objects are generated in the browser; no model downloads are needed. Three.js is loaded from jsDelivr.

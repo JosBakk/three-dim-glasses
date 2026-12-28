@@ -56,6 +56,7 @@ let messageTimer = 0;
 let wakeLock = null;
 let wakeLockRequest = null;
 let keepAwake = false;
+let deferredMessage = null;
 
 function material(color, roughness = 0.35, metalness = 0.12) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -134,6 +135,7 @@ for (const model of models.values()) {
   model.visible = false;
   gallery.add(model);
 }
+chooseObject("sculpture");
 
 function makeReticle() {
   const ring = new THREE.Mesh(
@@ -151,12 +153,16 @@ function chooseObject(name) {
   if (!models.has(name)) return;
   for (const [key, model] of models) model.visible = key === name;
   activeModel = models.get(name);
-  for (const button of objectPicker.querySelectorAll("button")) {
+  for (const button of document.querySelectorAll(".object-picker button")) {
     button.classList.toggle("selected", button.dataset.object === name);
   }
 }
 
 function showMessage(text) {
+  if (mode === "stereo") {
+    deferredMessage = text;
+    return;
+  }
   message.textContent = text;
   message.classList.remove("hidden");
   window.clearTimeout(messageTimer);
@@ -296,13 +302,10 @@ async function enterStereo() {
   startKeepingScreenAwake();
   document.body.classList.add("stereo-mode");
   welcome.classList.add("hidden");
-  controls.classList.remove("hidden");
-  modeLabel.textContent = "Side-by-side stereo";
-  help.textContent = "Keep the phone in landscape. Turn your head/phone to look around; translation is not room-tracked.";
-  swapEyesButton.classList.remove("hidden");
+  controls.classList.add("hidden");
   gallery.position.set(0, -0.55, -2.35);
   gallery.rotation.set(0, 0, 0);
-  chooseObject("sculpture");
+  window.history.pushState({ stereoViewer: true }, "", "#stereo");
   if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
     try {
       const permission = await DeviceOrientationEvent.requestPermission();
@@ -342,12 +345,10 @@ async function enterAr() {
     placeButton.classList.remove("hidden");
     modeLabel.textContent = "Room-tracked AR";
     help.textContent = "Move the phone to scan the floor. Aim the ring, then tap Place here. Walk around while keeping the phone camera pointed at the object.";
-    swapEyesButton.classList.add("hidden");
     reticle = makeReticle();
     gallery.position.set(0, 0, 0);
     gallery.rotation.set(0, 0, 0);
     placed = false;
-    chooseObject("sculpture");
     xrSession.addEventListener("end", exitExperience, { once: true });
   } catch (error) {
     let cleanupError = "";
@@ -400,8 +401,16 @@ function exitExperience() {
   document.body.classList.remove("stereo-mode");
   welcome.classList.remove("hidden");
   controls.classList.add("hidden");
+  if (window.location.hash === "#stereo") {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
   placeButton.classList.add("hidden");
   placeButton.disabled = true;
+  if (deferredMessage) {
+    const text = deferredMessage;
+    deferredMessage = null;
+    showMessage(text);
+  }
 }
 
 startStereo.addEventListener("click", enterStereo);
@@ -421,6 +430,15 @@ swapEyesButton.addEventListener("click", () => {
 objectPicker.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-object]");
   if (button) chooseObject(button.dataset.object);
+});
+window.addEventListener("popstate", () => {
+  if (mode === "stereo") exitExperience();
+});
+window.addEventListener("keydown", (event) => {
+  if (mode === "stereo" && event.key === "Escape") {
+    event.preventDefault();
+    window.history.back();
+  }
 });
 window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", resize);
