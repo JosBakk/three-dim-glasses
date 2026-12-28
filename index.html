@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#10141e" />
+    <title>Room & Stereo Objects</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <div id="stereo" aria-label="Side-by-side stereoscopic 3D view"></div>
+      <section id="welcome" class="panel">
+        <p class="eyebrow">A small 3D gallery</p>
+        <h1>Bring the objects into view.</h1>
+        <p class="intro">
+          Choose a side-by-side view for your glasses, or use room-tracked AR to place
+          an object and walk around it.
+        </p>
+        <div class="actions">
+          <button id="start-stereo" class="primary">Open stereo viewer</button>
+          <button id="start-ar" class="secondary">Place in my room (AR)</button>
+        </div>
+        <p id="support-note" class="note"></p>
+      </section>
+
+      <section id="controls" class="controls hidden" aria-label="Gallery controls">
+        <div class="control-row">
+          <button id="mode-label" class="mode-label" aria-live="polite"></button>
+          <button id="swap-eyes" class="small-button hidden">Swap eyes</button>
+          <button id="exit" class="small-button">Exit</button>
+        </div>
+        <div id="object-picker" class="object-picker" aria-label="Choose an object">
+          <button data-object="sculpture" class="selected">Sculpture</button>
+          <button data-object="planet">Planet</button>
+          <button data-object="orbit">Orbit</button>
+        </div>
+        <p id="help" class="help" aria-live="polite"></p>
+        <button id="place" class="primary place-button hidden">Place here</button>
+      </section>
+      <div id="message" class="message hidden" role="status"></div>
+    </main>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+        }
+      }
+    </script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

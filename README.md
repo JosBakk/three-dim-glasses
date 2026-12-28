@@ -1,0 +1,26 @@
+# Room & Stereo Objects
+
+A static, phone-friendly 3D gallery with two viewing modes:
+
+- **Side-by-side stereo** renders separate left/right images for a landscape phone viewer. It uses the phone orientation sensor to look around.
+- **Room-tracked AR** uses WebXR hit testing to place the selected object on a real surface. ARCore tracks the phone's position and orientation, so the object remains fixed while you walk around it.
+
+The modes cannot be combined by this web app. Side-by-side stereo by itself has no camera-based position tracking, and WebXR room-tracked AR uses the browser's AR camera view rather than a side-by-side headset image. For walking around a fixed object, use **Place in my room (AR)** without the glasses adapter.
+
+## Run it
+
+Serve this folder over HTTPS (or `localhost`) and open it on the phone. For example, from this folder:
+
+```sh
+python3 -m http.server 8000
+```
+
+`localhost` works only when the server is running on the phone itself; for access from another device, use an HTTPS host. The side-by-side viewer requires a modern browser with WebGL and device-orientation sensors. Room-tracked AR requires a browser/device exposing WebXR `immersive-ar` and hit testing, typically current Chrome on an ARCore-supported Android phone. Browser and device support can vary.
+
+## Using the viewer
+
+1. Rotate the phone to landscape and open **Open stereo viewer**.
+2. Insert it into the adapter and choose an object. Use **Swap eyes** if the image depth looks inverted.
+3. Use **Place in my room (AR)** instead when you need the object anchored in the room and want to walk around it. Scan the floor, aim the ring, and tap **Place here**.
+
+The gallery objects are generated in the browser; no model downloads are needed. Three.js is loaded from jsDelivr.

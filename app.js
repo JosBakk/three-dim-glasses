@@ -1,0 +1,374 @@
+import * as THREE from "three";
+
+const mount = document.querySelector("#stereo");
+const welcome = document.querySelector("#welcome");
+const controls = document.querySelector("#controls");
+const modeLabel = document.querySelector("#mode-label");
+const help = document.querySelector("#help");
+const placeButton = document.querySelector("#place");
+const message = document.querySelector("#message");
+const startStereo = document.querySelector("#start-stereo");
+const startAr = document.querySelector("#start-ar");
+const swapEyesButton = document.querySelector("#swap-eyes");
+const objectPicker = document.querySelector("#object-picker");
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType("local");
+mount.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const galleryBackground = new THREE.Color("#10141e");
+scene.background = galleryBackground;
+scene.add(new THREE.HemisphereLight(0xdce7ff, 0x29243d, 2.2));
+
+const keyLight = new THREE.DirectionalLight(0xffe6c6, 3.2);
+keyLight.position.set(-2, 4, 3);
+scene.add(keyLight);
+
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.01, 100);
+camera.position.set(0, 0, 0);
+const stereoCamera = new THREE.StereoCamera();
+stereoCamera.eyeSep = 0.064;
+const orientationEuler = new THREE.Euler();
+const screenAxis = new THREE.Vector3(0, 0, 1);
+const screenQuaternion = new THREE.Quaternion();
+const deviceQuaternion = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);
+const degreesToRadians = Math.PI / 180;
+let orientationConnected = false;
+let initialOrientation = null;
+
+const gallery = new THREE.Group();
+scene.add(gallery);
+const models = new Map();
+let activeModel = null;
+let mode = "home";
+let swapEyes = false;
+let latestHitMatrix = null;
+let hitTestSource = null;
+let xrSession = null;
+let placed = false;
+let reticle = null;
+let messageTimer = 0;
+
+function material(color, roughness = 0.35, metalness = 0.12) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+}
+
+function mesh(geometry, color, position, scale = 1) {
+  const object = new THREE.Mesh(geometry, material(color));
+  object.position.set(...position);
+  object.scale.setScalar(scale);
+  object.castShadow = true;
+  object.receiveShadow = true;
+  return object;
+}
+
+function makePedestal(group, color = "#30374a") {
+  const base = mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.12, 48), color, [0, 0.06, 0]);
+  const stem = mesh(new THREE.CylinderGeometry(0.15, 0.22, 0.36, 32), color, [0, 0.3, 0]);
+  group.add(base, stem);
+}
+
+function createSculpture() {
+  const group = new THREE.Group();
+  makePedestal(group);
+  const knot = mesh(new THREE.TorusKnotGeometry(0.25, 0.085, 160, 24, 2, 3), "#e58bff", [0, 0.82, 0], 1.25);
+  knot.rotation.set(0.3, 0.2, -0.15);
+  group.add(knot);
+  group.add(mesh(new THREE.IcosahedronGeometry(0.13, 1), "#77e3d3", [-0.46, 0.72, 0.03]));
+  group.add(mesh(new THREE.IcosahedronGeometry(0.095, 1), "#ffc56e", [0.44, 1.03, -0.04]));
+  return group;
+}
+
+function createPlanet() {
+  const group = new THREE.Group();
+  makePedestal(group, "#30374a");
+  const planet = mesh(new THREE.IcosahedronGeometry(0.43, 4), "#5ba8ff", [0, 0.98, 0]);
+  group.add(planet);
+  const land = mesh(new THREE.IcosahedronGeometry(0.435, 2), "#58d6a5", [0, 0.98, 0]);
+  land.material.wireframe = true;
+  land.material.transparent = true;
+  land.material.opacity = 0.48;
+  group.add(land);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.62, 0.025, 12, 96),
+    material("#e6c4ff", 0.3, 0.4),
+  );
+  ring.position.y = 0.98;
+  ring.rotation.x = Math.PI / 2.6;
+  group.add(ring);
+  return group;
+}
+
+function createOrbit() {
+  const group = new THREE.Group();
+  makePedestal(group, "#30374a");
+  const colors = ["#ff827b", "#ffd36e", "#8ce4d0"];
+  const radii = [0.48, 0.7, 0.91];
+  for (let index = 0; index < radii.length; index += 1) {
+    const orbit = new THREE.Mesh(
+      new THREE.TorusGeometry(radii[index], 0.018, 12, 96),
+      material(colors[index], 0.3, 0.3),
+    );
+    orbit.position.y = 0.94;
+    orbit.rotation.set(0.55 + index * 0.25, 0, 0.3 + index * 0.3);
+    group.add(orbit);
+  }
+  group.add(mesh(new THREE.SphereGeometry(0.19, 32, 24), "#fff0bc", [0, 0.94, 0]));
+  group.add(mesh(new THREE.SphereGeometry(0.07, 24, 18), "#ff827b", [0.4, 1.18, 0.1]));
+  group.add(mesh(new THREE.SphereGeometry(0.055, 24, 18), "#8ce4d0", [-0.61, 0.65, -0.12]));
+  return group;
+}
+
+models.set("sculpture", createSculpture());
+models.set("planet", createPlanet());
+models.set("orbit", createOrbit());
+for (const model of models.values()) {
+  model.visible = false;
+  gallery.add(model);
+}
+
+function makeReticle() {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.12, 0.15, 48),
+    new THREE.MeshBasicMaterial({ color: 0x9e9dfc, side: THREE.DoubleSide }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.matrixAutoUpdate = false;
+  ring.visible = false;
+  scene.add(ring);
+  return ring;
+}
+
+function chooseObject(name) {
+  if (!models.has(name)) return;
+  for (const [key, model] of models) model.visible = key === name;
+  activeModel = models.get(name);
+  for (const button of objectPicker.querySelectorAll("button")) {
+    button.classList.toggle("selected", button.dataset.object === name);
+  }
+}
+
+function showMessage(text) {
+  message.textContent = text;
+  message.classList.remove("hidden");
+  window.clearTimeout(messageTimer);
+  messageTimer = window.setTimeout(() => message.classList.add("hidden"), 5500);
+}
+
+function resize() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width, height);
+}
+
+function renderStereo() {
+  stereoCamera.update(camera);
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const halfWidth = Math.floor(width / 2);
+  renderer.setScissorTest(true);
+  renderer.clear();
+  const leftCamera = swapEyes ? stereoCamera.cameraR : stereoCamera.cameraL;
+  const rightCamera = swapEyes ? stereoCamera.cameraL : stereoCamera.cameraR;
+  renderer.setViewport(0, 0, halfWidth, height);
+  renderer.setScissor(0, 0, halfWidth, height);
+  renderer.render(scene, leftCamera);
+  renderer.setViewport(halfWidth, 0, width - halfWidth, height);
+  renderer.setScissor(halfWidth, 0, width - halfWidth, height);
+  renderer.render(scene, rightCamera);
+  renderer.setScissorTest(false);
+}
+
+function updateOrientation(event) {
+  if (event.alpha === null || event.beta === null || event.gamma === null) return;
+  const screenAngle = (window.screen.orientation?.angle ?? window.orientation ?? 0) * degreesToRadians;
+  orientationEuler.set(
+    event.beta * degreesToRadians,
+    event.alpha * degreesToRadians,
+    -event.gamma * degreesToRadians,
+    "YXZ",
+  );
+  camera.quaternion.setFromEuler(orientationEuler);
+  camera.quaternion.multiply(deviceQuaternion);
+  camera.quaternion.multiply(screenQuaternion.setFromAxisAngle(screenAxis, -screenAngle));
+  if (!initialOrientation) initialOrientation = camera.quaternion.clone().invert();
+  camera.quaternion.premultiply(initialOrientation);
+}
+
+function connectOrientation() {
+  if (orientationConnected) return;
+  window.addEventListener("deviceorientation", updateOrientation);
+  orientationConnected = true;
+}
+
+function disconnectOrientation() {
+  if (!orientationConnected) return;
+  window.removeEventListener("deviceorientation", updateOrientation);
+  orientationConnected = false;
+  initialOrientation = null;
+  camera.quaternion.identity();
+}
+
+renderer.setAnimationLoop((time, frame) => {
+  if (mode === "stereo") {
+    renderStereo();
+    return;
+  }
+  if (mode === "ar" && frame && hitTestSource && !placed) {
+    const referenceSpace = renderer.xr.getReferenceSpace();
+    const hits = frame.getHitTestResults(hitTestSource);
+    if (hits.length > 0) {
+      const pose = hits[0].getPose(referenceSpace);
+      latestHitMatrix = pose.transform.matrix;
+      reticle.matrix.fromArray(latestHitMatrix);
+      reticle.visible = true;
+      placeButton.disabled = false;
+    } else {
+      latestHitMatrix = null;
+      reticle.visible = false;
+      placeButton.disabled = true;
+    }
+  }
+  renderer.render(scene, camera);
+});
+
+async function enterStereo() {
+  mode = "stereo";
+  document.body.classList.add("stereo-mode");
+  welcome.classList.add("hidden");
+  controls.classList.remove("hidden");
+  modeLabel.textContent = "Side-by-side stereo";
+  help.textContent = "Keep the phone in landscape. Turn your head/phone to look around; translation is not room-tracked.";
+  swapEyesButton.classList.remove("hidden");
+  gallery.position.set(0, -0.55, -2.35);
+  gallery.rotation.set(0, 0, 0);
+  chooseObject("sculpture");
+  if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+    try {
+      const permission = await DeviceOrientationEvent.requestPermission();
+      if (permission !== "granted") showMessage("Motion permission was not granted. Allow motion access in browser settings and reload.");
+    } catch (error) {
+      showMessage(`Motion sensor permission failed: ${error.message}`);
+    }
+  }
+  connectOrientation();
+}
+
+async function enterAr() {
+  if (!navigator.xr) {
+    showMessage("WebXR is unavailable in this browser. Use current Chrome on an ARCore-supported Android phone over HTTPS.");
+    return;
+  }
+  startAr.disabled = true;
+  try {
+    const supported = await navigator.xr.isSessionSupported("immersive-ar");
+    if (!supported) {
+      showMessage("This browser/device does not support immersive AR. Try current Chrome on an ARCore-supported Android phone over HTTPS.");
+      return;
+    }
+
+    xrSession = await navigator.xr.requestSession("immersive-ar", {
+      requiredFeatures: ["hit-test"],
+      optionalFeatures: ["dom-overlay", "local-floor"],
+      domOverlay: { root: document.querySelector("#controls") },
+    });
+    await renderer.xr.setSession(xrSession);
+    scene.background = null;
+    hitTestSource = await xrSession.requestHitTestSource({ space: await xrSession.requestReferenceSpace("viewer") });
+    mode = "ar";
+    welcome.classList.add("hidden");
+    controls.classList.remove("hidden");
+    placeButton.classList.remove("hidden");
+    modeLabel.textContent = "Room-tracked AR";
+    help.textContent = "Move the phone to scan the floor. Aim the ring, then tap Place here. Walk around while keeping the phone camera pointed at the object.";
+    swapEyesButton.classList.add("hidden");
+    reticle = makeReticle();
+    gallery.position.set(0, 0, 0);
+    gallery.rotation.set(0, 0, 0);
+    placed = false;
+    chooseObject("sculpture");
+    xrSession.addEventListener("end", exitExperience, { once: true });
+  } catch (error) {
+    let cleanupError = "";
+    if (xrSession) {
+      try {
+        await xrSession.end();
+      } catch (endError) {
+        cleanupError = ` The AR session also failed to close: ${endError.message}`;
+      }
+      xrSession = null;
+    }
+    scene.background = galleryBackground;
+    showMessage(`Could not start room-tracked AR: ${error.message}.${cleanupError}`);
+  } finally {
+    startAr.disabled = false;
+  }
+}
+
+function placeObject() {
+  if (!latestHitMatrix || !activeModel) return;
+  gallery.matrix.fromArray(latestHitMatrix);
+  gallery.matrixAutoUpdate = false;
+  gallery.matrixWorldNeedsUpdate = true;
+  placed = true;
+  reticle.visible = false;
+  placeButton.classList.add("hidden");
+  help.textContent = "Placed in the room. Move around it to inspect it; choose another object to swap the display.";
+}
+
+function exitExperience() {
+  hitTestSource?.cancel();
+  hitTestSource = null;
+  xrSession = null;
+  if (reticle) {
+    scene.remove(reticle);
+    reticle.geometry.dispose();
+    reticle.material.dispose();
+    reticle = null;
+  }
+  gallery.matrixAutoUpdate = true;
+  gallery.matrix.identity();
+  gallery.position.set(0, 0, 0);
+  gallery.rotation.set(0, 0, 0);
+  mode = "home";
+  scene.background = galleryBackground;
+  placed = false;
+  latestHitMatrix = null;
+  disconnectOrientation();
+  document.body.classList.remove("stereo-mode");
+  welcome.classList.remove("hidden");
+  controls.classList.add("hidden");
+  placeButton.classList.add("hidden");
+  placeButton.disabled = true;
+}
+
+startStereo.addEventListener("click", enterStereo);
+startAr.addEventListener("click", enterAr);
+document.querySelector("#exit").addEventListener("click", () => {
+  if (xrSession) xrSession.end();
+  else exitExperience();
+});
+placeButton.addEventListener("click", placeObject);
+renderer.domElement.addEventListener("pointerdown", () => {
+  if (mode === "ar" && latestHitMatrix && !placed) placeObject();
+});
+swapEyesButton.addEventListener("click", () => {
+  swapEyes = !swapEyes;
+  swapEyesButton.textContent = swapEyes ? "Eyes swapped" : "Swap eyes";
+});
+objectPicker.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-object]");
+  if (button) chooseObject(button.dataset.object);
+});
+window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", resize);
+
+document.querySelector("#support-note").textContent =
+  "Room tracking needs HTTPS, an ARCore-capable Android phone, and a browser with WebXR AR support. The adapter's stereo mode and tracked AR are separate viewing modes.";
