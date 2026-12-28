@@ -2,7 +2,7 @@
 
 A static, phone-friendly 3D gallery with two viewing modes:
 
-- **Side-by-side stereo** renders separate left/right images for a landscape phone viewer. It uses the phone orientation sensor to look around.
+- **Side-by-side stereo** renders separate left/right images for a landscape phone viewer. It uses phone rotation to look around, but has no positional tracking: moving sideways will not create parallax or keep the model anchored in the room.
 - **Room-tracked AR** uses WebXR hit testing to place the selected object on a real surface. ARCore tracks the phone's position and orientation, so the object remains fixed while you walk around it.
 - The app requests a screen wake lock while either viewing mode is active, and requests it again when you return to the page after switching apps.
 

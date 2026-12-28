@@ -227,6 +227,7 @@ function resize() {
 }
 
 function renderStereo() {
+  camera.updateMatrixWorld();
   stereoCamera.update(camera);
   const width = window.innerWidth;
   const height = window.innerHeight;
@@ -445,4 +446,4 @@ window.addEventListener("orientationchange", resize);
 document.addEventListener("visibilitychange", handleVisibilityChange);
 
 document.querySelector("#support-note").textContent =
-  "Room tracking needs HTTPS, an ARCore-capable Android phone, and a browser with WebXR AR support. The adapter's stereo mode and tracked AR are separate viewing modes.";
+  "Stereo mode follows phone rotation, not sideways movement. For room-anchored walk-around tracking, use AR mode without the adapter; it needs HTTPS, an ARCore-capable phone, and WebXR AR support.";
