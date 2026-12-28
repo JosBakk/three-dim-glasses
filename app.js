@@ -41,8 +41,15 @@ const orientationQuaternion = new THREE.Quaternion();
 const headForward = new THREE.Vector3(0, 0, -1);
 const degreesToRadians = Math.PI / 180;
 const stereoBaseDistance = -2.35;
+const stereoClosestDistance = -1.05;
+const stereoFarthestDistance = -6;
+const stereoPitchDeadZone = 0.08;
+const stereoMaxPitch = 1.3;
+const stereoMoveSpeed = 1.5;
 let orientationConnected = false;
 let initialOrientation = null;
+let stereoPitch = 0;
+let lastStereoFrameTime = null;
 
 const gallery = new THREE.Group();
 scene.add(gallery);
@@ -247,6 +254,25 @@ function renderStereo() {
   renderer.setScissorTest(false);
 }
 
+function advanceStereoDistance(time) {
+  if (lastStereoFrameTime === null) {
+    lastStereoFrameTime = time;
+    return;
+  }
+  const deltaSeconds = Math.min((time - lastStereoFrameTime) / 1000, 0.05);
+  lastStereoFrameTime = time;
+
+  const deadZoneOffset = Math.sign(stereoPitch) * stereoPitchDeadZone;
+  const tilt = Math.abs(stereoPitch) > stereoPitchDeadZone
+    ? (stereoPitch - deadZoneOffset) / stereoMaxPitch
+    : 0;
+  gallery.position.z = THREE.MathUtils.clamp(
+    gallery.position.z + tilt * stereoMoveSpeed * deltaSeconds,
+    stereoFarthestDistance,
+    stereoClosestDistance,
+  );
+}
+
 function updateOrientation(event) {
   if (event.alpha === null || event.beta === null || event.gamma === null) return;
   const screenAngle = (window.screen.orientation?.angle ?? window.orientation ?? 0) * degreesToRadians;
@@ -267,7 +293,7 @@ function updateOrientation(event) {
     const yaw = Math.atan2(-headForward.x, -headForward.z);
     const pitch = Math.atan2(headForward.y, Math.hypot(headForward.x, headForward.z));
     activeModel.rotation.y = -yaw;
-    gallery.position.z = stereoBaseDistance + THREE.MathUtils.clamp(pitch, -0.55, 0.55) * 1.15;
+    stereoPitch = pitch;
   }
 }
 
@@ -287,6 +313,7 @@ function disconnectOrientation() {
 
 renderer.setAnimationLoop((time, frame) => {
   if (mode === "stereo") {
+    advanceStereoDistance(time);
     renderStereo();
     return;
   }
@@ -317,6 +344,8 @@ async function enterStereo() {
   gallery.position.set(0, -0.55, stereoBaseDistance);
   gallery.rotation.set(0, 0, 0);
   activeModel.rotation.y = 0;
+  stereoPitch = 0;
+  lastStereoFrameTime = null;
   window.history.pushState({ stereoViewer: true }, "", "#stereo");
   if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
     try {
@@ -406,6 +435,8 @@ function exitExperience() {
   gallery.position.set(0, 0, 0);
   gallery.rotation.set(0, 0, 0);
   mode = "home";
+  stereoPitch = 0;
+  lastStereoFrameTime = null;
   scene.background = galleryBackground;
   placed = false;
   latestHitMatrix = null;
@@ -457,4 +488,4 @@ window.addEventListener("orientationchange", resize);
 document.addEventListener("visibilitychange", handleVisibilityChange);
 
 document.querySelector("#support-note").textContent =
-  "In stereo mode, start facing forward. Tilt forward/back to move closer/farther; turn left to spin clockwise and right to spin counterclockwise. Sideways movement is not tracked.";
+  "In stereo mode, start facing forward. Hold a forward/back tilt to keep moving closer/farther; straighten to stop. You can continue into a close-up. Turn left/right to spin the object. Sideways movement is not tracked.";
