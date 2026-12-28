@@ -37,7 +37,10 @@ const orientationEuler = new THREE.Euler();
 const screenAxis = new THREE.Vector3(0, 0, 1);
 const screenQuaternion = new THREE.Quaternion();
 const deviceQuaternion = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);
+const orientationQuaternion = new THREE.Quaternion();
+const headForward = new THREE.Vector3(0, 0, -1);
 const degreesToRadians = Math.PI / 180;
+const stereoBaseDistance = -2.35;
 let orientationConnected = false;
 let initialOrientation = null;
 
@@ -227,7 +230,6 @@ function resize() {
 }
 
 function renderStereo() {
-  camera.updateMatrixWorld();
   stereoCamera.update(camera);
   const width = window.innerWidth;
   const height = window.innerHeight;
@@ -254,11 +256,19 @@ function updateOrientation(event) {
     -event.gamma * degreesToRadians,
     "YXZ",
   );
-  camera.quaternion.setFromEuler(orientationEuler);
-  camera.quaternion.multiply(deviceQuaternion);
-  camera.quaternion.multiply(screenQuaternion.setFromAxisAngle(screenAxis, -screenAngle));
-  if (!initialOrientation) initialOrientation = camera.quaternion.clone().invert();
-  camera.quaternion.premultiply(initialOrientation);
+  orientationQuaternion.setFromEuler(orientationEuler);
+  orientationQuaternion.multiply(deviceQuaternion);
+  orientationQuaternion.multiply(screenQuaternion.setFromAxisAngle(screenAxis, -screenAngle));
+  if (!initialOrientation) initialOrientation = orientationQuaternion.clone().invert();
+  orientationQuaternion.multiply(initialOrientation);
+
+  if (mode === "stereo" && activeModel) {
+    headForward.set(0, 0, -1).applyQuaternion(orientationQuaternion);
+    const yaw = Math.atan2(-headForward.x, -headForward.z);
+    const pitch = Math.atan2(headForward.y, Math.hypot(headForward.x, headForward.z));
+    activeModel.rotation.y = -yaw;
+    gallery.position.z = stereoBaseDistance + THREE.MathUtils.clamp(pitch, -0.55, 0.55) * 1.15;
+  }
 }
 
 function connectOrientation() {
@@ -272,7 +282,7 @@ function disconnectOrientation() {
   window.removeEventListener("deviceorientation", updateOrientation);
   orientationConnected = false;
   initialOrientation = null;
-  camera.quaternion.identity();
+  orientationQuaternion.identity();
 }
 
 renderer.setAnimationLoop((time, frame) => {
@@ -304,8 +314,9 @@ async function enterStereo() {
   document.body.classList.add("stereo-mode");
   welcome.classList.add("hidden");
   controls.classList.add("hidden");
-  gallery.position.set(0, -0.55, -2.35);
+  gallery.position.set(0, -0.55, stereoBaseDistance);
   gallery.rotation.set(0, 0, 0);
+  activeModel.rotation.y = 0;
   window.history.pushState({ stereoViewer: true }, "", "#stereo");
   if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
     try {
@@ -446,4 +457,4 @@ window.addEventListener("orientationchange", resize);
 document.addEventListener("visibilitychange", handleVisibilityChange);
 
 document.querySelector("#support-note").textContent =
-  "Stereo mode follows phone rotation, not sideways movement. For room-anchored walk-around tracking, use AR mode without the adapter; it needs HTTPS, an ARCore-capable phone, and WebXR AR support.";
+  "In stereo mode, start facing forward. Tilt forward/back to move closer/farther; turn left to spin clockwise and right to spin counterclockwise. Sideways movement is not tracked.";
