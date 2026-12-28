@@ -4,6 +4,7 @@ A static, phone-friendly 3D gallery with two viewing modes:
 
 - **Side-by-side stereo** renders separate left/right images for a landscape phone viewer. It uses the phone orientation sensor to look around.
 - **Room-tracked AR** uses WebXR hit testing to place the selected object on a real surface. ARCore tracks the phone's position and orientation, so the object remains fixed while you walk around it.
+- The app requests a screen wake lock while either viewing mode is active, and requests it again when you return to the page after switching apps.
 
 The modes cannot be combined by this web app. Side-by-side stereo by itself has no camera-based position tracking, and WebXR room-tracked AR uses the browser's AR camera view rather than a side-by-side headset image. For walking around a fixed object, use **Place in my room (AR)** without the glasses adapter.
 
@@ -16,6 +17,8 @@ python3 -m http.server 8000
 ```
 
 `localhost` works only when the server is running on the phone itself; for access from another device, use an HTTPS host. The side-by-side viewer requires a modern browser with WebGL and device-orientation sensors. Room-tracked AR requires a browser/device exposing WebXR `immersive-ar` and hit testing, typically current Chrome on an ARCore-supported Android phone. Browser and device support can vary.
+
+Preventing the display from sleeping uses the browser's Screen Wake Lock API. It requires a visible page in a supported browser and a secure context (HTTPS or localhost). If the browser or device does not allow wake locks, adjust the phone's screen timeout setting while using the gallery.
 
 ## Using the viewer
 

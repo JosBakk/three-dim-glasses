@@ -53,6 +53,9 @@ let xrSession = null;
 let placed = false;
 let reticle = null;
 let messageTimer = 0;
+let wakeLock = null;
+let wakeLockRequest = null;
+let keepAwake = false;
 
 function material(color, roughness = 0.35, metalness = 0.12) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -160,6 +163,55 @@ function showMessage(text) {
   messageTimer = window.setTimeout(() => message.classList.add("hidden"), 5500);
 }
 
+function startKeepingScreenAwake() {
+  keepAwake = true;
+  if (!("wakeLock" in navigator)) {
+    showMessage("This browser does not support screen wake lock. Keep the screen awake using your phone's display settings.");
+    return;
+  }
+  if (document.visibilityState !== "visible" || wakeLock || wakeLockRequest) return;
+
+  wakeLockRequest = navigator.wakeLock.request("screen")
+    .then((sentinel) => {
+      if (!keepAwake || document.visibilityState !== "visible") {
+        return sentinel.release();
+      }
+      wakeLock = sentinel;
+      sentinel.addEventListener("release", () => {
+        if (wakeLock === sentinel) wakeLock = null;
+      });
+    })
+    .catch((error) => {
+      showMessage(`Could not keep the screen awake: ${error.message}. Check your browser and display settings.`);
+    })
+    .finally(() => {
+      wakeLockRequest = null;
+    });
+}
+
+function stopKeepingScreenAwake() {
+  keepAwake = false;
+  if (!wakeLock) return;
+  const lockToRelease = wakeLock;
+  wakeLock = null;
+  lockToRelease.release().catch((error) => {
+    showMessage(`Could not release the screen wake lock: ${error.message}`);
+  });
+}
+
+function handleVisibilityChange() {
+  if (!keepAwake) return;
+  if (document.visibilityState === "visible") {
+    startKeepingScreenAwake();
+  } else if (wakeLock) {
+    const lockToRelease = wakeLock;
+    wakeLock = null;
+    lockToRelease.release().catch((error) => {
+      showMessage(`Could not release the screen wake lock: ${error.message}`);
+    });
+  }
+}
+
 function resize() {
   const width = window.innerWidth;
   const height = window.innerHeight;
@@ -241,6 +293,7 @@ renderer.setAnimationLoop((time, frame) => {
 
 async function enterStereo() {
   mode = "stereo";
+  startKeepingScreenAwake();
   document.body.classList.add("stereo-mode");
   welcome.classList.add("hidden");
   controls.classList.remove("hidden");
@@ -283,6 +336,7 @@ async function enterAr() {
     scene.background = null;
     hitTestSource = await xrSession.requestHitTestSource({ space: await xrSession.requestReferenceSpace("viewer") });
     mode = "ar";
+    startKeepingScreenAwake();
     welcome.classList.add("hidden");
     controls.classList.remove("hidden");
     placeButton.classList.remove("hidden");
@@ -324,6 +378,7 @@ function placeObject() {
 }
 
 function exitExperience() {
+  stopKeepingScreenAwake();
   hitTestSource?.cancel();
   hitTestSource = null;
   xrSession = null;
@@ -369,6 +424,7 @@ objectPicker.addEventListener("click", (event) => {
 });
 window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", resize);
+document.addEventListener("visibilitychange", handleVisibilityChange);
 
 document.querySelector("#support-note").textContent =
   "Room tracking needs HTTPS, an ARCore-capable Android phone, and a browser with WebXR AR support. The adapter's stereo mode and tracked AR are separate viewing modes.";
