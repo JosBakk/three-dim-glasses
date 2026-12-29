@@ -41,11 +41,14 @@ const orientationQuaternion = new THREE.Quaternion();
 const headForward = new THREE.Vector3(0, 0, -1);
 const degreesToRadians = Math.PI / 180;
 const stereoBaseDistance = -2.35;
-const stereoClosestDistance = -1.05;
+const stereoClosestDistance = -0.25;
 const stereoFarthestDistance = -6;
 const stereoPitchDeadZone = 0.08;
 const stereoMaxPitch = 1.3;
 const stereoMoveSpeed = 1.5;
+const stereoBaseZoom = 1;
+const stereoMaxZoom = 8;
+const stereoZoomPerUnit = 1.5;
 let orientationConnected = false;
 let initialOrientation = null;
 let stereoPitch = 0;
@@ -266,11 +269,30 @@ function advanceStereoDistance(time) {
   const tilt = Math.abs(stereoPitch) > stereoPitchDeadZone
     ? (stereoPitch - deadZoneOffset) / stereoMaxPitch
     : 0;
-  gallery.position.z = THREE.MathUtils.clamp(
-    gallery.position.z + tilt * stereoMoveSpeed * deltaSeconds,
-    stereoFarthestDistance,
-    stereoClosestDistance,
-  );
+  let distanceToMove = tilt * stereoMoveSpeed * deltaSeconds;
+  let zoomChanged = false;
+
+  if (distanceToMove > 0) {
+    const distanceToNearLimit = Math.max(0, stereoClosestDistance - gallery.position.z);
+    const distanceTravelled = Math.min(distanceToMove, distanceToNearLimit);
+    gallery.position.z += distanceTravelled;
+    distanceToMove -= distanceTravelled;
+    if (distanceToMove > 0 && camera.zoom < stereoMaxZoom) {
+      camera.zoom = Math.min(stereoMaxZoom, camera.zoom + distanceToMove * stereoZoomPerUnit);
+      zoomChanged = true;
+    }
+  } else if (distanceToMove < 0) {
+    let distanceToMoveAway = -distanceToMove;
+    const zoomDistance = Math.min(distanceToMoveAway, (camera.zoom - stereoBaseZoom) / stereoZoomPerUnit);
+    camera.zoom = Math.max(stereoBaseZoom, camera.zoom - zoomDistance * stereoZoomPerUnit);
+    distanceToMoveAway -= zoomDistance;
+    if (distanceToMoveAway > 0) {
+      gallery.position.z = Math.max(stereoFarthestDistance, gallery.position.z - distanceToMoveAway);
+    }
+    zoomChanged = zoomDistance > 0;
+  }
+
+  if (zoomChanged) camera.updateProjectionMatrix();
 }
 
 function updateOrientation(event) {
@@ -346,6 +368,8 @@ async function enterStereo() {
   activeModel.rotation.y = 0;
   stereoPitch = 0;
   lastStereoFrameTime = null;
+  camera.zoom = stereoBaseZoom;
+  camera.updateProjectionMatrix();
   window.history.pushState({ stereoViewer: true }, "", "#stereo");
   if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
     try {
@@ -437,6 +461,8 @@ function exitExperience() {
   mode = "home";
   stereoPitch = 0;
   lastStereoFrameTime = null;
+  camera.zoom = stereoBaseZoom;
+  camera.updateProjectionMatrix();
   scene.background = galleryBackground;
   placed = false;
   latestHitMatrix = null;
@@ -488,4 +514,4 @@ window.addEventListener("orientationchange", resize);
 document.addEventListener("visibilitychange", handleVisibilityChange);
 
 document.querySelector("#support-note").textContent =
-  "In stereo mode, start facing forward. Hold a forward/back tilt to keep moving closer/farther; straighten to stop. You can continue into a close-up. Turn left/right to spin the object. Sideways movement is not tracked.";
+  "In stereo mode, hold a forward tilt to move closer, then continue to magnify details. Tilt back to zoom out and retreat; straighten to stop. Turn left/right to spin the object.";
