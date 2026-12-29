@@ -2,7 +2,7 @@
 
 A static, phone-friendly 3D gallery with two viewing modes:
 
-- **Side-by-side stereo** renders separate left/right images for a landscape phone viewer. Start facing forward; hold a forward/back tilt to move the object closer/farther, and straighten to stop. After reaching the near limit, continued forward tilt magnifies details; backward tilt zooms out before retreating. Turning left/right spins it clockwise/counterclockwise. It has no positional tracking: moving sideways will not create parallax or keep the model anchored in the room.
+- **Side-by-side stereo** renders separate left/right images for a landscape phone viewer. Its gravity-referenced pitch makes an upright, horizon-facing phone the stop position; tilting up moves closer, and tilting down zooms out before retreating. Continued forward tilt past the near limit magnifies details. Turning left/right spins the object clockwise/counterclockwise. It has no positional tracking: moving sideways will not create parallax or keep the model anchored in the room.
 - **Room-tracked AR** uses WebXR hit testing to place the selected object on a real surface. ARCore tracks the phone's position and orientation, so the object remains fixed while you walk around it.
 - The app requests a screen wake lock while either viewing mode is active, and requests it again when you return to the page after switching apps.
 
@@ -23,7 +23,7 @@ Preventing the display from sleeping uses the browser's Screen Wake Lock API. It
 ## Using the viewer
 
 1. On the start screen, choose an object and use **Swap eyes** if the image depth looks inverted.
-2. Rotate the phone to landscape, open **Open stereo viewer**, and insert it into the adapter. Start facing forward; hold a forward/back tilt to move closer/farther. Continue forward after reaching the object to magnify details; tilt backward to zoom out and then retreat. Turn left/right to spin the object clockwise/counterclockwise. The stereo view has no on-screen controls; use the phone's Back button (or Escape on a keyboard) to return to the start screen.
+2. Rotate the phone to landscape, open **Open stereo viewer**, and insert it into the adapter. Hold the phone upright and face the horizon to stop movement. Tilt up to move closer; keep tilting past the near limit to magnify details. Tilt down to zoom out and retreat. Turn left/right to spin the object clockwise/counterclockwise. The stereo view has no on-screen controls; use the phone's Back button (or Escape on a keyboard) to return to the start screen.
 3. Use **Place in my room (AR)** instead when you need the object anchored in the room and want to walk around it. Scan the floor, aim the ring, and tap **Place here**.
 
 The gallery objects are generated in the browser; no model downloads are needed. Three.js is loaded from jsDelivr.

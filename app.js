@@ -296,11 +296,11 @@ function advanceStereoDistance(time) {
 }
 
 function updateOrientation(event) {
-  if (event.alpha === null || event.beta === null || event.gamma === null) return;
+  if (event.beta === null || event.gamma === null) return;
   const screenAngle = (window.screen.orientation?.angle ?? window.orientation ?? 0) * degreesToRadians;
   orientationEuler.set(
     event.beta * degreesToRadians,
-    event.alpha * degreesToRadians,
+    (event.alpha ?? 0) * degreesToRadians,
     -event.gamma * degreesToRadians,
     "YXZ",
   );
@@ -308,14 +308,16 @@ function updateOrientation(event) {
   orientationQuaternion.multiply(deviceQuaternion);
   orientationQuaternion.multiply(screenQuaternion.setFromAxisAngle(screenAxis, -screenAngle));
   if (!initialOrientation) initialOrientation = orientationQuaternion.clone().invert();
+
+  headForward.set(0, 0, -1).applyQuaternion(orientationQuaternion);
+  const horizonPitch = Math.atan2(headForward.y, Math.hypot(headForward.x, headForward.z));
   orientationQuaternion.multiply(initialOrientation);
 
   if (mode === "stereo" && activeModel) {
     headForward.set(0, 0, -1).applyQuaternion(orientationQuaternion);
     const yaw = Math.atan2(-headForward.x, -headForward.z);
-    const pitch = Math.atan2(headForward.y, Math.hypot(headForward.x, headForward.z));
     activeModel.rotation.y = -yaw;
-    stereoPitch = pitch;
+    stereoPitch = horizonPitch;
   }
 }
 
@@ -514,4 +516,4 @@ window.addEventListener("orientationchange", resize);
 document.addEventListener("visibilitychange", handleVisibilityChange);
 
 document.querySelector("#support-note").textContent =
-  "In stereo mode, hold a forward tilt to move closer, then continue to magnify details. Tilt back to zoom out and retreat; straighten to stop. Turn left/right to spin the object.";
+  "In stereo mode, hold the phone upright and point it at the horizon to stop. Tilt up to move closer and magnify details; tilt down to zoom out and retreat. Turn left/right to spin the object.";
