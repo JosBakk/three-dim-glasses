@@ -1,0 +1,12 @@
+[
+  {
+    "id": "desert-island",
+    "name": "Desert Island",
+    "file": "desert-island-with-one-palm-tree.glb"
+  },
+  {
+    "id": "mosquito",
+    "name": "Mosquito",
+    "file": "mosquito.glb"
+  }
+]

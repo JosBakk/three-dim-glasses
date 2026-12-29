@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const mount = document.querySelector("#stereo");
 const welcome = document.querySelector("#welcome");
@@ -11,6 +12,7 @@ const startStereo = document.querySelector("#start-stereo");
 const startAr = document.querySelector("#start-ar");
 const swapEyesButton = document.querySelector("#swap-eyes");
 const objectPicker = document.querySelector("#object-picker");
+const modelStatus = document.querySelector("#model-status");
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -169,6 +171,89 @@ function chooseObject(name) {
   for (const button of document.querySelectorAll(".object-picker button")) {
     button.classList.toggle("selected", button.dataset.object === name);
   }
+}
+
+function normalizeImportedModel(sceneRoot) {
+  const model = new THREE.Group();
+  model.add(sceneRoot);
+  model.updateMatrixWorld(true);
+
+  const bounds = new THREE.Box3().setFromObject(model);
+  const size = bounds.getSize(new THREE.Vector3());
+  const largestDimension = Math.max(size.x, size.y, size.z);
+  if (!Number.isFinite(largestDimension) || largestDimension <= 0) {
+    throw new Error("model has no measurable geometry");
+  }
+
+  model.scale.setScalar(1.5 / largestDimension);
+  model.updateMatrixWorld(true);
+  bounds.setFromObject(model);
+  const center = bounds.getCenter(new THREE.Vector3());
+  model.position.set(-center.x, -bounds.min.y, -center.z);
+  model.updateMatrixWorld(true);
+  model.traverse((object) => {
+    if (object.isMesh) {
+      object.castShadow = true;
+      object.receiveShadow = true;
+    }
+  });
+  return model;
+}
+
+async function loadModelsFromFolder() {
+  let entries;
+  try {
+    const response = await fetch(new URL("./models/models.json", import.meta.url));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    entries = await response.json();
+    if (!Array.isArray(entries)) throw new Error("manifest must contain a JSON array");
+  } catch (error) {
+    modelStatus.textContent = `Could not load models/models.json: ${error.message}`;
+    return;
+  }
+
+  const loader = new GLTFLoader();
+  const failures = [];
+  for (const entry of entries) {
+    if (
+      !entry ||
+      typeof entry.id !== "string" ||
+      typeof entry.name !== "string" ||
+      typeof entry.file !== "string"
+    ) {
+      failures.push("A model entry is missing its id, name, or file.");
+      continue;
+    }
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.object = entry.id;
+    button.textContent = `${entry.name} (loading…)`;
+    button.disabled = true;
+    objectPicker.append(button);
+
+    try {
+      if (models.has(entry.id)) throw new Error(`duplicate model id "${entry.id}"`);
+      if (!entry.file.toLowerCase().endsWith(".glb")) throw new Error("only .glb files are supported");
+      const modelUrl = new URL(entry.file, new URL("./models/", import.meta.url));
+      const gltf = await loader.loadAsync(modelUrl.href);
+      const model = normalizeImportedModel(gltf.scene);
+      model.visible = false;
+      gallery.add(model);
+      models.set(entry.id, model);
+      button.textContent = entry.name;
+      button.disabled = false;
+    } catch (error) {
+      button.textContent = `${entry.name} (unavailable)`;
+      failures.push(`${entry.name}: ${error.message}`);
+    }
+  }
+
+  modelStatus.textContent = failures.length
+    ? `Some models could not be loaded: ${failures.join(" ")}`
+    : entries.length
+      ? `${entries.length} models from the models folder are ready.`
+      : "No models are listed in models/models.json.";
 }
 
 function showMessage(text) {
@@ -514,6 +599,7 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", resize);
 document.addEventListener("visibilitychange", handleVisibilityChange);
+loadModelsFromFolder();
 
 document.querySelector("#support-note").textContent =
   "In stereo mode, hold the phone upright and point it at the horizon to stop. Tilt up to move closer and magnify details; tilt down to zoom out and retreat. Turn left/right to spin the object.";

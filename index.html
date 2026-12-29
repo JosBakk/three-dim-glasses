@@ -17,11 +17,12 @@
           Choose a side-by-side view for your glasses, or use room-tracked AR to place
           an object and walk around it.
         </p>
-        <div id="object-picker" class="object-picker" aria-label="Choose an object">
+        <div id="object-picker" class="object-picker" aria-label="Choose an object or model">
           <button data-object="sculpture" class="selected">Sculpture</button>
           <button data-object="planet">Planet</button>
           <button data-object="orbit">Orbit</button>
         </div>
+        <p id="model-status" class="model-status" aria-live="polite">Loading models…</p>
         <button id="swap-eyes" class="secondary swap-eyes">Swap eyes</button>
         <div class="actions">
           <button id="start-stereo" class="primary">Open stereo viewer</button>
@@ -44,7 +45,8 @@
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
         }
       }
     </script>
